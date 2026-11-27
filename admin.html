@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jibble Pro | لوحة تحكم الإدارة</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: 'Cairo', sans-serif; background-color: #070b14; }
+    .card { background: #0f172a; border: 1px solid rgba(255,255,255,0.06); }
+  </style>
+</head>
+<body class="text-slate-100 min-h-screen flex flex-col md:flex-row">
+
+  <!-- القائمة الجانبية -->
+  <aside class="w-full md:w-64 bg-slate-950 border-b md:border-b-0 md:border-l border-slate-800/80 p-5 flex flex-col justify-between">
+    <div>
+      <div class="flex items-center gap-3 mb-8">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-orange-500/20">
+          <i data-lucide="hourglass" class="w-5 h-5 text-white"></i>
+        </div>
+        <div>
+          <h1 class="font-extrabold text-lg leading-none">Jibble <span class="text-orange-400">Pro</span></h1>
+          <span class="text-[11px] text-slate-400">لوحة تحكم الإدارة</span>
+        </div>
+      </div>
+
+      <nav class="flex md:flex-col gap-2 overflow-x-auto pb-2 md:pb-0">
+        <button onclick="switchTab('dashboard')" id="tab-dashboard" class="nav-btn bg-orange-500/15 text-orange-400 border border-orange-500/30 flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold whitespace-nowrap transition">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          <span>سجل الحضور المباشر</span>
+        </button>
+        <button onclick="switchTab('employees')" id="tab-employees" class="nav-btn text-slate-400 hover:bg-slate-900 flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold whitespace-nowrap transition">
+          <i data-lucide="users" class="w-4 h-4"></i>
+          <span>إدارة الموظفين</span>
+        </button>
+        <button onclick="switchTab('branches')" id="tab-branches" class="nav-btn text-slate-400 hover:bg-slate-900 flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold whitespace-nowrap transition">
+          <i data-lucide="map-pin" class="w-4 h-4"></i>
+          <span>الفروع والنطاق الجغرافي</span>
+        </button>
+      </nav>
+    </div>
+
+    <div class="hidden md:block pt-6 border-t border-slate-800/80 space-y-2">
+      <a href="index.html" target="_blank" class="w-full bg-slate-900 hover:bg-slate-800 text-slate-300 py-2.5 px-4 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition">
+        <i data-lucide="external-link" class="w-4 h-4 text-orange-400"></i>
+        <span>فتح شاشة الموظف</span>
+      </a>
+    </div>
+  </aside>
+
+  <!-- المحتوى -->
+  <main class="flex-1 p-5 md:p-8 max-w-7xl mx-auto w-full space-y-6">
+
+    <!-- كروت الإحصائيات السريعة -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="card p-5 rounded-2xl flex items-center justify-between">
+        <div>
+          <p class="text-xs text-slate-400">إجمالي الموظفين</p>
+          <h3 id="statTotalEmp" class="text-2xl font-extrabold mt-1">0</h3>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center">
+          <i data-lucide="users" class="w-5 h-5"></i>
+        </div>
+      </div>
+
+      <div class="card p-5 rounded-2xl flex items-center justify-between">
+        <div>
+          <p class="text-xs text-slate-400">حضور اليوم</p>
+          <h3 id="statTodayIn" class="text-2xl font-extrabold text-emerald-400 mt-1">0</h3>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
+          <i data-lucide="user-check" class="w-5 h-5"></i>
+        </div>
+      </div>
+
+      <div class="card p-5 rounded-2xl flex items-center justify-between">
+        <div>
+          <p class="text-xs text-slate-400">انصراف اليوم</p>
+          <h3 id="statTodayOut" class="text-2xl font-extrabold text-rose-400 mt-1">0</h3>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-rose-500/10 text-rose-400 flex items-center justify-center">
+          <i data-lucide="user-minus" class="w-5 h-5"></i>
+        </div>
+      </div>
+
+      <div class="card p-5 rounded-2xl flex items-center justify-between">
+        <div>
+          <p class="text-xs text-slate-400">الفروع النشطة</p>
+          <h3 id="statBranches" class="text-2xl font-extrabold text-orange-400 mt-1">0</h3>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-orange-500/10 text-orange-400 flex items-center justify-center">
+          <i data-lucide="building-2" class="w-5 h-5"></i>
+        </div>
+      </div>
+    </div>
+
+    <!-- قسم 1: سجل الحضور -->
+    <section id="section-dashboard" class="card rounded-2xl p-6 space-y-5">
+      <div class="flex flex-wrap justify-between items-center gap-4">
+        <div>
+          <h2 class="text-lg font-bold">سجل الحركات المباشر</h2>
+          <p class="text-xs text-slate-400">حساب تلقائي للتأخير، الانصراف المبكر، والإضافي مقارنة بمواعيد الشيفت</p>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="loadAll()" class="bg-slate-800 hover:bg-slate-700 px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span>تحديث</span>
+          </button>
+          <button onclick="exportCSV()" class="bg-emerald-600 hover:bg-emerald-500 px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+            <span>تصدير Excel</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-right">
+          <thead class="text-xs text-slate-400 bg-slate-950/60 border-b border-slate-800">
+            <tr>
+              <th class="py-3.5 px-4 rounded-tr-xl">لقطة التحقق</th>
+              <th class="py-3.5 px-4">الموظف</th>
+              <th class="py-3.5 px-4">الحركة</th>
+              <th class="py-3.5 px-4">التاريخ والوقت</th>
+              <th class="py-3.5 px-4">حالة الالتزام</th>
+              <th class="py-3.5 px-4">النطاق</th>
+              <th class="py-3.5 px-4 rounded-tl-xl">الموقع</th>
+            </tr>
+          </thead>
+          <tbody id="logsBody" class="divide-y divide-slate-800/60"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- قسم 2: إدارة الموظفين -->
+    <section id="section-employees" class="hidden grid lg:grid-cols-3 gap-6">
+      <div class="card p-6 rounded-2xl space-y-4 h-fit">
+        <h2 class="text-lg font-bold text-orange-400 flex items-center gap-2">
+          <i data-lucide="user-plus" class="w-5 h-5"></i>
+          <span>إضافة موظف جديد</span>
+        </h2>
+        <div class="space-y-3">
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">اسم الموظف بالكامل</label>
+            <input id="empName" type="text" placeholder="مثال: أحمد محمود" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-orange-500 focus:outline-none" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs text-slate-400 block mb-1">كود الدخول (PIN)</label>
+              <input id="empPin" type="text" inputmode="numeric" placeholder="مثال: 1020" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-orange-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-400 block mb-1">الفرع</label>
+              <select id="empBranch" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-orange-500 focus:outline-none"></select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs text-slate-400 block mb-1">بداية الشيفت</label>
+              <input id="empShiftStart" type="time" value="09:00" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-orange-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-400 block mb-1">نهاية الشيفت</label>
+              <input id="empShiftEnd" type="time" value="17:00" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-orange-500 focus:outline-none" />
+            </div>
+          </div>
+          <button onclick="addEmployee()" class="w-full bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-400 hover:to-amber-500 text-white font-bold py-3 rounded-xl text-sm shadow-lg shadow-orange-500/20 transition">
+            حفظ الموظف
+          </button>
+        </div>
+      </div>
+
+      <div class="lg:col-span-2 card p-6 rounded-2xl">
+        <h2 class="text-lg font-bold mb-4">قائمة الموظفين المسجلين</h2>
+        <div id="empGrid" class="grid sm:grid-cols-2 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- قسم 3: إدارة الفروع -->
+    <section id="section-branches" class="hidden max-w-2xl">
+      <div class="card p-6 rounded-2xl space-y-5">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-bold text-orange-400">إعدادات الموقع الجغرافي للفرع</h2>
+            <p class="text-xs text-slate-400">حدد إحداثيات المكان ونطاق المسافة المسموح به للتسجيل</p>
+          </div>
+          <i data-lucide="radar" class="w-7 h-7 text-orange-400"></i>
+        </div>
+
+        <div>
+          <label class="text-xs text-slate-400 block mb-1">اختر الفرع للتعديل</label>
+          <select id="branchSelect" onchange="fillBranchForm()" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm"></select>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">اسم الفرع</label>
+            <input id="branchName" type="text" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">نطاق السماح (بالمتر)</label>
+            <input id="branchRadius" type="number" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">خط العرض (Latitude)</label>
+            <input id="branchLat" type="text" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm font-mono" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">خط الطول (Longitude)</label>
+            <input id="branchLng" type="text" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm font-mono" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-3 pt-2">
+          <button onclick="useCurrentLocation()" class="flex-1 bg-slate-800 hover:bg-slate-700 py-3 px-4 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition">
+            <i data-lucide="crosshair" class="w-4 h-4 text-orange-400"></i>
+            <span>التقاط موقعي الحالي (GPS)</span>
+          </button>
+          <button onclick="saveBranch()" class="flex-1 bg-orange-500 hover:bg-orange-400 text-slate-950 font-bold py-3 px-4 rounded-xl text-sm transition">
+            حفظ التعديلات
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- نافذة تكبير الصورة -->
+  <div id="photoModal" onclick="this.classList.add('hidden')" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <img id="modalImg" src="" class="max-w-sm w-full rounded-3xl border-2 border-slate-700 shadow-2xl" />
+  </div>
+
+  <script src="config.js"></script>
+  <script>
+    lucide.createIcons();
+    let branchesData = [];
+    let logsData = [];
+
+    function switchTab(tab) {
+      ['dashboard', 'employees', 'branches'].forEach(t => {
+        document.getElementById(`section-${t}`).classList.add('hidden');
+        const btn = document.getElementById(`tab-${t}`);
+        btn.className = 'nav-btn text-slate-400 hover:bg-slate-900 flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold whitespace-nowrap transition';
+      });
+      document.getElementById(`section-${tab}`).classList.remove('hidden');
+      const activeBtn = document.getElementById(`tab-${tab}`);
+      activeBtn.className = 'nav-btn bg-orange-500/15 text-orange-400 border border-orange-500/30 flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold whitespace-nowrap transition';
+    }
+
+    // دالة تحليل حالة الالتزام بالشيفت
+    function evaluateShiftStatus(log) {
+      const emp = log.employees;
+      if (!emp) return { label: '-', color: 'text-slate-400' };
+
+      const logDate = new Date(log.created_at);
+      const logMins = logDate.getHours() * 60 + logDate.getMinutes();
+
+      if (log.type === 'in' && emp.shift_start) {
+        const [h, m] = emp.shift_start.split(':').map(Number);
+        const shiftMins = h * 60 + m;
+        const diff = logMins - shiftMins;
+        if (diff > 5) {
+          return { label: `تأخير ${diff} دقيقة`, color: 'bg-amber-500/15 text-amber-400 border-amber-500/30' };
+        }
+        return { label: 'في الموعد', color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' };
+      }
+
+      if (log.type === 'out' && emp.shift_end) {
+        const [h, m] = emp.shift_end.split(':').map(Number);
+        const shiftMins = h * 60 + m;
+        const diff = logMins - shiftMins;
+        if (diff < -5) {
+          return { label: `انصراف مبكر ${Math.abs(diff)} د`, color: 'bg-rose-500/15 text-rose-400 border-rose-500/30' };
+        } else if (diff > 15) {
+          return { label: `إضافي +${diff} دقيقة`, color: 'bg-blue-500/15 text-blue-400 border-blue-500/30' };
+        }
+        return { label: 'انصراف نظامي', color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' };
+      }
+
+      return { label: '-', color: 'text-slate-400' };
+    }
+
+    async function loadBranches() {
+      const { data } = await db.from('branches').select('*');
+      branchesData = data || [];
+      document.getElementById('statBranches').textContent = branchesData.length;
+      const bSelect = document.getElementById('branchSelect');
+      const eSelect = document.getElementById('empBranch');
+      bSelect.innerHTML = '';
+      eSelect.innerHTML = '';
+      branchesData.forEach((b) => {
+        bSelect.innerHTML += `<option value="${b.id}">${b.name}</option>`;
+        eSelect.innerHTML += `<option value="${b.id}">${b.name}</option>`;
+      });
+      fillBranchForm();
+    }
+
+    function fillBranchForm() {
+      const id = document.getElementById('branchSelect').value;
+      const b = branchesData.find((x) => x.id === id);
+      if (!b) return;
+      document.getElementById('branchName').value = b.name;
+      document.getElementById('branchRadius').value = b.radius_meters;
+      document.getElementById('branchLat').value = b.lat;
+      document.getElementById('branchLng').value = b.lng;
+    }
+
+    function useCurrentLocation() {
+      navigator.geolocation.getCurrentPosition((pos) => {
+        document.getElementById('branchLat').value = pos.coords.latitude;
+        document.getElementById('branchLng').value = pos.coords.longitude;
+        alert('تم التقاط إحداثيات موقعك الحالي بنجاح!');
+      }, () => alert('يرجى تفعيل صلاحية الموقع GPS'));
+    }
+
+    async function saveBranch() {
+      const id = document.getElementById('branchSelect').value;
+      await db.from('branches').update({
+        name: document.getElementById('branchName').value,
+        radius_meters: parseInt(document.getElementById('branchRadius').value),
+        lat: parseFloat(document.getElementById('branchLat').value),
+        lng: parseFloat(document.getElementById('branchLng').value)
+      }).eq('id', id);
+      alert('تم حفظ بيانات الفرع بنجاح');
+      loadBranches();
+    }
+
+    async function loadEmployees() {
+      const { data } = await db.from('employees').select('*, branches(name)');
+      const emps = data || [];
+      document.getElementById('statTotalEmp').textContent = emps.length;
+      const grid = document.getElementById('empGrid');
+      grid.innerHTML = emps.map(e => `
+        <div class="bg-slate-950/80 border border-slate-800/80 p-4 rounded-2xl flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-orange-500/15 text-orange-400 font-bold flex items-center justify-center">
+              ${e.name.charAt(0)}
+            </div>
+            <div>
+              <h4 class="font-bold text-sm">${e.name}</h4>
+              <p class="text-[11px] text-slate-400">PIN: <span class="text-orange-400 font-mono">${e.pin_code}</span> • ${e.branches?.name || ''}</p>
+              <p class="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1">
+                <i data-lucide="clock" class="w-3 h-3 text-slate-400"></i>
+                الشيفت: ${e.shift_start?.slice(0,5) || '09:00'} - ${e.shift_end?.slice(0,5) || '17:00'}
+              </p>
+            </div>
+          </div>
+          <button onclick="deleteEmployee('${e.id}')" class="text-slate-500 hover:text-rose-400 p-2 transition" title="حذف">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    async function addEmployee() {
+      const name = document.getElementById('empName').value.trim();
+      const pin_code = document.getElementById('empPin').value.trim();
+      const shift_start = document.getElementById('empShiftStart').value;
+      const shift_end = document.getElementById('empShiftEnd').value;
+      const branch_id = document.getElementById('empBranch').value;
+      if (!name || !pin_code) return alert('يرجى إدخال اسم الموظف والكود');
+
+      const { error } = await db.from('employees').insert({ name, pin_code, shift_start, shift_end, branch_id });
+      if (error) return alert('هذا الكود مستخدم لموظف آخر، اختر كوداً مختلفاً.');
+      document.getElementById('empName').value = '';
+      document.getElementById('empPin').value = '';
+      loadEmployees();
+    }
+
+    async function deleteEmployee(id) {
+      if (!confirm('هل أنت متأكد من حذف هذا الموظف؟')) return;
+      await db.from('employees').delete().eq('id', id);
+      loadEmployees();
+    }
+
+    function openPhoto(src) {
+      if (!src) return;
+      document.getElementById('modalImg').src = src;
+      document.getElementById('photoModal').classList.remove('hidden');
+    }
+
+    async function loadLogs() {
+      const { data } = await db
+        .from('attendance_logs')
+        .select('*, employees(name, shift_start, shift_end)')
+        .order('created_at', { ascending: false })
+        .limit(100);
+      logsData = data || [];
+
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayLogs = logsData.filter(l => l.created_at.startsWith(todayStr));
+      document.getElementById('statTodayIn').textContent = todayLogs.filter(l => l.type === 'in').length;
+      document.getElementById('statTodayOut').textContent = todayLogs.filter(l => l.type === 'out').length;
+
+      const tbody = document.getElementById('logsBody');
+      tbody.innerHTML = logsData.map(log => {
+        const badge = log.type === 'in'
+          ? '<span class="inline-flex items-center gap-1 bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-2.5 py-1 rounded-lg text-xs font-bold">حضور</span>'
+          : '<span class="inline-flex items-center gap-1 bg-rose-500/15 text-rose-400 border border-rose-500/30 px-2.5 py-1 rounded-lg text-xs font-bold">انصراف</span>';
+        const status = evaluateShiftStatus(log);
+        const dateStr = new Date(log.created_at).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' });
+        const mapLink = log.lat && log.lng
+          ? `<a href="https://maps.google.com/?q=${log.lat},${log.lng}" target="_blank" class="text-orange-400 hover:underline text-xs flex items-center gap-1"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i>خريطة</a>`
+          : '-';
+        return `
+          <tr class="hover:bg-slate-800/30 transition">
+            <td class="py-3 px-4">
+              <img onclick="openPhoto('${log.photo_data || ''}')" src="${log.photo_data || ''}" class="w-11 h-11 rounded-full object-cover border border-slate-700 cursor-pointer hover:scale-105 transition bg-slate-800" />
+            </td>
+            <td class="py-3 px-4 font-bold text-slate-100">${log.employees?.name || 'غير معروف'}</td>
+            <td class="py-3 px-4">${badge}</td>
+            <td class="py-3 px-4 text-slate-300 text-xs">${dateStr}</td>
+            <td class="py-3 px-4">
+              <span class="inline-block border px-2.5 py-1 rounded-lg text-[11px] font-semibold ${status.color}">${status.label}</span>
+            </td>
+            <td class="py-3 px-4 text-xs text-slate-400">${log.distance_meters ?? 0}م</td>
+            <td class="py-3 px-4">${mapLink}</td>
+          </tr>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function exportCSV() {
+      let csv = '\uFEFFالموظف,النوع,الوقت,حالة الالتزام,المسافة بالمتر,الطريقة\n';
+      logsData.forEach(l => {
+        const name = l.employees?.name || '';
+        const type = l.type === 'in' ? 'حضور' : 'انصراف';
+        const status = evaluateShiftStatus(l).label;
+        const time = new Date(l.created_at).toLocaleString('en-GB').replace(',', '');
+        csv += `${name},${type},${time},${status},${l.distance_meters || 0},${l.method}\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `Jibble_Pro_Report_${new Date().toISOString().slice(0,10)}.csv`;
+      link.click();
+    }
+
+    function loadAll() {
+      loadBranches();
+      loadEmployees();
+      loadLogs();
+    }
+
+    loadAll();
+  </script>
+</body>
+</html>
