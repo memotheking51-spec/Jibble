@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jibble Pro | كشك البصمة الوجهية</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+  <style>
+    body { font-family: 'Cairo', sans-serif; background: radial-gradient(circle at center, #1e293b 0%, #060911 100%); }
+  </style>
+</head>
+<body class="text-slate-100 min-h-screen flex flex-col justify-between p-5 select-none">
+
+  <header class="max-w-4xl w-full mx-auto flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center">
+        <i data-lucide="scan-face" class="w-6 h-6 text-white"></i>
+      </div>
+      <div>
+        <h1 class="font-extrabold text-xl">Jibble <span class="text-orange-400">Kiosk</span></h1>
+        <p class="text-xs text-slate-400">تسجيل بالبصمة الوجهية</p>
+      </div>
+    </div>
+    <div class="text-left">
+      <div id="clock" class="text-2xl font-extrabold font-mono text-white">00:00:00</div>
+      <div id="statusBadge" class="text-xs text-amber-400">جاري تشغيل الكاميرا...</div>
+    </div>
+  </header>
+
+  <main class="max-w-2xl w-full mx-auto my-auto flex flex-col items-center gap-5">
+    <div class="relative w-full aspect-[4/3] max-w-lg rounded-3xl overflow-hidden bg-slate-950 border-2 border-slate-800 shadow-2xl">
+      <video id="video" autoplay playsinline muted class="w-full h-full object-cover scale-x-[-1]"></video>
+      <canvas id="canvas" class="hidden"></canvas>
+      <div class="absolute bottom-4 inset-x-4 bg-slate-950/85 backdrop-blur-md border border-slate-800 rounded-2xl p-3.5 text-center">
+        <p id="kioskPrompt" class="text-sm font-bold text-slate-200">انظر إلى الكاميرا للتعرف التلقائي</p>
+      </div>
+    </div>
+
+    <div id="actionPanel" class="hidden w-full max-w-lg bg-slate-900/95 border border-orange-500/40 rounded-3xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <img id="matchedAvatar" src="" class="w-12 h-12 rounded-full object-cover border border-orange-400" />
+          <div>
+            <span class="text-xs text-orange-400">تم التعرف على الموظف</span>
+            <h2 id="matchedName" class="text-lg font-extrabold"></h2>
+          </div>
+        </div>
+        <button onclick="resetDetection()" class="text-xs text-slate-400 hover:text-white px-2 py-1">إلغاء</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <button onclick="confirmKiosk('in')" class="bg-emerald-600 hover:bg-emerald-500 py-3.5 rounded-2xl font-bold text-base">تسجيل حضور</button>
+        <button onclick="confirmKiosk('out')" class="bg-rose-600 hover:bg-rose-500 py-3.5 rounded-2xl font-bold text-base">تسجيل انصراف</button>
+      </div>
+    </div>
+  </main>
+
+  <footer class="text-center text-xs text-slate-500">
+    <a href="admin.html" class="hover:text-slate-300">العودة للوحة الإدارة</a>
+  </footer>
+
+  <script src="config.js"></script>
+  <script>
+    lucide.createIcons();
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    let faceMatcher = null;
+    let employeesMap = {};
+    let currentMatchedEmp = null;
+    let isPaused = false;
+
+    setInterval(() => {
+      document.getElementById('clock').textContent = new Date().toLocaleTimeString('en-GB');
+    }, 1000);
+
+    async function setupKiosk() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+        video.srcObject = stream;
+      } catch (e) {
+        document.getElementById('statusBadge').textContent = 'يرجى السماح بالكاميرا';
+        return;
+      }
+
+      const MODEL_URL = 'https://justadudewhohacks.github.io/face-api.js/models';
+      await Promise.all([
+        faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+        faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+        faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+      ]);
+
+      const { data: emps } = await db.from('employees').select('*').not('face_descriptor', 'is', null);
+      const labeledDescriptors = [];
+
+      (emps || []).forEach(emp => {
+        if (Array.isArray(emp.face_descriptor) && emp.face_descriptor.length === 128) {
+          employeesMap[emp.id] = emp;
+          labeledDescriptors.push(
+            new faceapi.LabeledFaceDescriptors(emp.id, [new Float32Array(emp.face_descriptor)])
+          );
+        }
+      });
+
+      if (labeledDescriptors.length > 0) {
+        faceMatcher = new faceapi.FaceMatcher(labeledDescriptors, 0.55);
+        document.getElementById('statusBadge').textContent = `جاهز (${labeledDescriptors.length} موظف)`;
+        document.getElementById('statusBadge').className = 'text-xs text-emerald-400';
+      } else {
+        document.getElementById('statusBadge').textContent = 'لا توجد بصمات وجه مسجلة بعد';
+        return;
+      }
+
+      setInterval(detectLoop, 1200);
+    }
+
+    async function detectLoop() {
+      if (isPaused || !faceMatcher || video.paused) return;
+      const detection = await faceapi
+        .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions())
+        .withFaceLandmarks()
+        .withFaceDescriptor();
+
+      if (detection) {
+        const match = faceMatcher.findBestMatch(detection.descriptor);
+        if (match.label !== 'unknown' && employeesMap[match.label]) {
+          isPaused = true;
+          currentMatchedEmp = employeesMap[match.label];
+          document.getElementById('matchedName').textContent = currentMatchedEmp.name;
+          document.getElementById('matchedAvatar').src = currentMatchedEmp.avatar_photo || '';
+          document.getElementById('actionPanel').classList.remove('hidden');
+          document.getElementById('kioskPrompt').textContent = `أهلاً بك يا ${currentMatchedEmp.name}، اختر الحركة:`;
+        }
+      }
+    }
+
+    function resetDetection() {
+      currentMatchedEmp = null;
+      isPaused = false;
+      document.getElementById('actionPanel').classList.add('hidden');
+      document.getElementById('kioskPrompt').textContent = 'انظر إلى الكاميرا للتعرف التلقائي';
+    }
+
+    async function confirmKiosk(type) {
+      if (!currentMatchedEmp) return;
+      canvas.width = 360;
+      canvas.height = 360;
+      const ctx = canvas.getContext('2d');
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const photoData = canvas.toDataURL('image/jpeg', 0.65);
+
+      const { error } = await db.from('attendance_logs').insert({
+        employee_id: currentMatchedEmp.id,
+        type,
+        method: 'kiosk',
+        photo_data: photoData,
+        distance_meters: 0
+      });
+
+      if (error) {
+        alert('خطأ في التسجيل: ' + error.message);
+      } else {
+        const label = type === 'in' ? 'الحضور' : 'الانصراف';
+        document.getElementById('kioskPrompt').textContent = `✓ تم تسجيل ${label} بنجاح يا ${currentMatchedEmp.name}`;
+      }
+      setTimeout(resetDetection, 2500);
+    }
+
+    window.addEventListener('load', setupKiosk);
+  </script>
+</body>
+</html>
