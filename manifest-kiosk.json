@@ -1,0 +1,19 @@
+{
+  "name": "Jibble Pro - الكشك",
+  "short_name": "Jibble Kiosk",
+  "description": "شاشة البصمة الوجهية للحضور والانصراف",
+  "start_url": "./kiosk.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#090d16",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "./icon.png",
+      "sizes": "554x554",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
