@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jibble Pro v9 | لوحة تحكم الإدارة</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    body { font-family: 'Cairo', sans-serif; background-color: #070b14; }
+    .card { background: #0f172a; border: 1px solid rgba(255,255,255,0.07); }
+  </style>
+</head>
+<body class="text-slate-100 min-h-screen p-4 md:p-8">
+
+  <div class="max-w-6xl mx-auto space-y-6">
+
+    <!-- تحذير لو config.js لسه متعدلش -->
+    <div id="configWarning" class="hidden bg-rose-950/90 border border-rose-500 text-rose-200 p-4 rounded-2xl text-sm font-bold flex items-center gap-3">
+      <i data-lucide="alert-triangle" class="w-6 h-6 text-rose-400 shrink-0"></i>
+      <div>
+        تنبيه: ملف <code class="bg-black/40 px-1.5 py-0.5 rounded">config.js</code> لسه فيه البيانات الافتراضية!
+      </div>
+    </div>
+
+    <!-- الهيدر -->
+    <div class="card p-5 rounded-3xl flex flex-wrap justify-between items-center gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-orange-500/20">
+          <i data-lucide="hourglass" class="w-6 h-6 text-white"></i>
+        </div>
+        <div>
+          <h1 class="text-xl font-extrabold">Jibble <span class="text-orange-400">Pro v9</span></h1>
+          <p class="text-xs text-slate-400">بصمة وجه عالية الدقة HD + قفل جغرافي صارم + إدارة الفروع و Excel</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <a href="index.html" class="bg-slate-800 hover:bg-slate-700 px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition">
+          <i data-lucide="smartphone" class="w-4 h-4 text-orange-400"></i>
+          <span>شاشة الموظف</span>
+        </a>
+        <a href="kiosk.html" class="bg-slate-800 hover:bg-slate-700 px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition">
+          <i data-lucide="scan-face" class="w-4 h-4 text-emerald-400"></i>
+          <span>شاشة الكشك</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- كروت الإحصائيات -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div class="card p-4 rounded-2xl">
+        <p class="text-xs text-slate-400">إجمالي الموظفين</p>
+        <h3 id="statTotalEmp" class="text-2xl font-extrabold mt-1">0</h3>
+      </div>
+      <div class="card p-4 rounded-2xl">
+        <p class="text-xs text-slate-400">حضور اليوم</p>
+        <h3 id="statTodayIn" class="text-2xl font-extrabold text-emerald-400 mt-1">0</h3>
+      </div>
+      <div class="card p-4 rounded-2xl">
+        <p class="text-xs text-slate-400">انصراف اليوم</p>
+        <h3 id="statTodayOut" class="text-2xl font-extrabold text-rose-400 mt-1">0</h3>
+      </div>
+      <div class="card p-4 rounded-2xl">
+        <p class="text-xs text-slate-400">الفروع</p>
+        <h3 id="statBranches" class="text-2xl font-extrabold text-orange-400 mt-1">0</h3>
+      </div>
+    </div>
+
+    <!-- صف إدارة الفروع وإضافة الموظف معاً -->
+    <div class="grid lg:grid-cols-2 gap-6">
+
+      <!-- 1. إدارة الفروع (إضافة / تعديل / حذف / باسورد) -->
+      <div class="card p-6 rounded-3xl space-y-4 h-fit">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-extrabold text-orange-400 flex items-center gap-2">
+            <i data-lucide="building-2" class="w-5 h-5"></i>
+            <span>1. إدارة الفروع وباسورد كل فرع</span>
+          </h2>
+          <button onclick="prepareNewBranch()" class="bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>فرع جديد</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">اسم الفرع *</label>
+            <input id="branchName" type="text" placeholder="مثال: فرع سموحة" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm" />
+          </div>
+          <div>
+            <label class="text-xs text-amber-400 font-bold block mb-1">باسورد الفرع *</label>
+            <input id="branchPassword" type="text" placeholder="مثال: 1234" class="w-full bg-slate-950 border border-amber-500/40 rounded-xl p-3 text-sm font-mono text-amber-300" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">النطاق المسموح بالمتر *</label>
+            <input id="branchRadius" type="number" min="10" value="50" placeholder="50" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm" />
+          </div>
+          <div class="flex items-end">
+            <button onclick="useCurrentLocation()" class="w-full bg-slate-800 hover:bg-slate-700 py-3 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="crosshair" class="w-4 h-4 text-orange-400"></i>
+              <span>التقاط موقعي الحالي</span>
+            </button>
+          </div>
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">خط العرض (Lat) *</label>
+            <input id="branchLat" type="text" placeholder="31.2001" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm font-mono" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">خط الطول (Lng) *</label>
+            <input id="branchLng" type="text" placeholder="29.9187" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm font-mono" />
+          </div>
+        </div>
+
+        <input type="hidden" id="editingBranchId" value="" />
+
+        <div class="flex gap-2">
+          <button onclick="saveBranch()" id="btnSaveBranch" class="flex-1 bg-orange-500 hover:bg-orange-400 text-slate-950 py-3 px-4 rounded-xl text-xs font-extrabold transition">
+            إضافة فرع جديد
+          </button>
+          <button onclick="prepareNewBranch()" id="btnCancelEditBranch" class="hidden bg-slate-800 hover:bg-slate-700 text-slate-300 py-3 px-4 rounded-xl text-xs font-bold transition">
+            إلغاء التعديل
+          </button>
+        </div>
+
+        <!-- قائمة الفروع الحالية -->
+        <div class="pt-2 border-t border-slate-800/80 space-y-2">
+          <p class="text-xs text-slate-400 font-bold">الفروع المسجلة حالياً:</p>
+          <div id="branchesList" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+
+      <!-- 2. إضافة موظف جديد -->
+      <div class="card p-6 rounded-3xl space-y-4">
+        <h2 class="text-lg font-extrabold text-orange-400 flex items-center gap-2">
+          <i data-lucide="user-plus" class="w-5 h-5"></i>
+          <span>2. إضافة موظف جديد (بصمة وجه HD)</span>
+        </h2>
+
+        <!-- صورة الموظف عالية الدقة لبصمة الوجه -->
+        <div class="flex items-center gap-4 p-3.5 rounded-2xl bg-slate-950/90 border border-dashed border-slate-700">
+          <div class="w-20 h-20 rounded-full overflow-hidden bg-slate-900 border-2 border-orange-500/50 flex items-center justify-center shrink-0">
+            <img id="empPhotoPreview" src="" class="hidden w-full h-full object-cover" />
+            <i id="empPhotoIcon" data-lucide="user" class="w-8 h-8 text-slate-600"></i>
+          </div>
+          <div class="space-y-1.5 flex-1">
+            <label class="cursor-pointer inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold transition">
+              <i data-lucide="camera" class="w-3.5 h-3.5 text-orange-400"></i>
+              <span>اختيار / تصوير صورة واضحة للوجه</span>
+              <input id="empPhotoInput" type="file" accept="image/*" capture="user" onchange="handlePhotoUpload(event)" class="hidden" />
+            </label>
+            <p id="faceModelStatus" class="text-[11px] text-slate-400">يتم استخراج بصمة الوجه بدقة عالية للكشك</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">اسم الموظف *</label>
+            <input id="empName" type="text" placeholder="اسم الموظف" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">كود الدخول (PIN) *</label>
+            <input id="empPin" type="text" inputmode="numeric" placeholder="مثال: 1001" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm" />
+          </div>
+          <div>
+            <label class="text-xs text-emerald-400 font-bold block mb-1">بداية الشيفت</label>
+            <input id="empShiftStart" type="time" value="09:00" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm font-mono" />
+          </div>
+          <div>
+            <label class="text-xs text-rose-400 font-bold block mb-1">نهاية الشيفت</label>
+            <input id="empShiftEnd" type="time" value="17:00" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm font-mono" />
+          </div>
+        </div>
+
+        <div>
+          <label class="text-xs text-slate-400 block mb-1">الفرع التابع له الموظف *</label>
+          <select id="empBranch" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm">
+            <option value="">اختر الفرع...</option>
+          </select>
+        </div>
+
+        <button onclick="addEmployee()" id="btnSaveEmp" class="w-full bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-400 hover:to-amber-500 text-white font-extrabold py-3.5 rounded-xl text-sm shadow-lg shadow-orange-500/20 transition">
+          حفظ الموظف
+        </button>
+      </div>
+    </div>
+
+    <!-- قائمة الموظفين المسجلين -->
+    <div class="card p-6 rounded-3xl space-y-4">
+      <div class="flex justify-between items-center">
+        <h2 class="text-lg font-extrabold text-orange-400">الموظفون المسجلون</h2>
+        <button onclick="loadEmployees()" class="text-xs bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg">تحديث</button>
+      </div>
+      <div id="empGrid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </div>
+
+    <!-- سجل الحضور والانصراف + فلتر وتصدير Excel -->
+    <div class="card p-6 rounded-3xl space-y-4">
+      <div class="flex flex-wrap justify-between items-center gap-3">
+        <h2 class="text-lg font-extrabold text-orange-400">سجل الحضور والانصراف وتقارير Excel</h2>
+        <button onclick="loadLogs()" class="text-xs bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg">تحديث السجل</button>
+      </div>
+
+      <!-- شريط الفلترة وتصدير الإكسيل -->
+      <div class="bg-slate-950/90 border border-slate-800 p-4 rounded-2xl grid sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+        <div>
+          <label class="text-[11px] text-slate-400 block mb-1">اختيار الموظف</label>
+          <select id="filterEmployee" onchange="renderLogsTable()" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-xs">
+            <option value="all">كل الموظفين</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="text-[11px] text-slate-400 block mb-1">من تاريخ</label>
+          <input id="filterFromDate" type="date" onchange="renderLogsTable()" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-xs font-mono" />
+        </div>
+
+        <div>
+          <label class="text-[11px] text-slate-400 block mb-1">إلى تاريخ</label>
+          <input id="filterToDate" type="date" onchange="renderLogsTable()" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-xs font-mono" />
+        </div>
+
+        <button onclick="exportFilteredExcel()" class="bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 px-4 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          <span>تصدير المحدد Excel</span>
+        </button>
+
+        <button onclick="exportAllEmployeesWorkbook()" class="bg-orange-500 hover:bg-orange-400 text-slate-950 py-2.5 px-4 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="layers" class="w-4 h-4"></i>
+          <span>إكسيل شامل + شيت لكل موظف</span>
+        </button>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-right">
+          <thead class="text-xs text-slate-400 bg-slate-950/70 border-b border-slate-800">
+            <tr>
+              <th class="py-3 px-3">الصورة</th>
+              <th class="py-3 px-3">الموظف</th>
+              <th class="py-3 px-3">الفرع</th>
+              <th class="py-3 px-3">الحركة</th>
+              <th class="py-3 px-3">التاريخ</th>
+              <th class="py-3 px-3">الوقت</th>
+              <th class="py-3 px-3">حالة الالتزام</th>
+              <th class="py-3 px-3">المسافة / الطريقة</th>
+            </tr>
+          </thead>
+          <tbody id="logsBody" class="divide-y divide-slate-800/70"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- نافذة تكبير الصورة بدقة كاملة -->
+  <div id="photoModal" onclick="this.classList.add('hidden')" class="hidden fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-4">
+    <img id="modalImg" src="" class="max-w-md w-full rounded-3xl border-2 border-slate-700 shadow-2xl" />
+  </div>
+
+  <script src="config.js"></script>
+  <script>
+    lucide.createIcons();
+    let branchesData = [];
+    let employeesData = [];
+    let logsData = [];
+    let selectedAvatarBase64 = null;
+    let selectedFaceDescriptor = null;
+    let faceModelsLoaded = false;
+
+    if (!isSupabaseConfigured()) {
+      document.getElementById('configWarning').classList.remove('hidden');
+    }
+
+    async function initFaceModels() {
+      try {
+        const MODEL_URL = 'https://justadudewhohacks.github.io/face-api.js/models';
+        await Promise.all([
+          faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+          faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+          faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+        ]);
+        faceModelsLoaded = true;
+      } catch (e) {
+        console.warn('Face models error:', e);
+      }
+    }
+    window.addEventListener('load', () => {
+      if (window.faceapi) initFaceModels();
+    });
+
+    // معالجة صورة الموظف بدقة عالية (640x640 جودة 0.92) لاستخراج بصمة وجه دقيقة جداً
+    async function handlePhotoUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const statusEl = document.getElementById('faceModelStatus');
+      statusEl.textContent = 'جاري معالجة الصورة عالية الدقة واستخراج بصمة الوجه...';
+      statusEl.className = 'text-[11px] text-amber-400';
+
+      const img = new Image();
+      img.src = URL.createObjectURL(file);
+      img.onload = async () => {
+        const canvas = document.createElement('canvas');
+        const size = 640;
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+
+        const minSide = Math.min(img.width, img.height);
+        ctx.drawImage(img, (img.width - minSide) / 2, (img.height - minSide) / 2, minSide, minSide, 0, 0, size, size);
+
+        selectedAvatarBase64 = canvas.toDataURL('image/jpeg', 0.92);
+        const preview = document.getElementById('empPhotoPreview');
+        preview.src = selectedAvatarBase64;
+        preview.classList.remove('hidden');
+        document.getElementById('empPhotoIcon').classList.add('hidden');
+
+        if (!faceModelsLoaded && window.faceapi) {
+          await initFaceModels();
+        }
+
+        if (faceModelsLoaded && window.faceapi) {
+          try {
+            const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 512, scoreThreshold: 0.45 });
+            const detection = await faceapi
+              .detectSingleFace(canvas, options)
+              .withFaceLandmarks()
+              .withFaceDescriptor();
+            if (detection) {
+              selectedFaceDescriptor = Array.from(detection.descriptor);
+              statusEl.textContent = 'تم حفظ الصورة HD وبصمة الوجه بنجاح ✓';
+              statusEl.className = 'text-[11px] text-emerald-400 font-bold';
+              return;
+            } else {
+              selectedFaceDescriptor = null;
+              statusEl.textContent = 'تنبيه: لم يتم رصد وجه واضح في الصورة، جرب صورة أوضح للوجه.';
+              statusEl.className = 'text-[11px] text-rose-400 font-bold';
+              return;
+            }
+          } catch (e) {}
+        }
+        selectedFaceDescriptor = null;
+        statusEl.textContent = 'تم حفظ صورة الموظف عالية الدقة ✓';
+        statusEl.className = 'text-[11px] text-emerald-400';
+      };
+    }
+
+    function evaluateShiftStatus(log) {
+      const emp = log.employees;
+      if (!emp) return { label: '-', color: 'text-slate-400 border-slate-700' };
+      const logDate = new Date(log.created_at);
+      const logMins = logDate.getHours() * 60 + logDate.getMinutes();
+
+      if (log.type === 'in' && emp.shift_start) {
+        const [h, m] = emp.shift_start.split(':').map(Number);
+        const diff = logMins - (h * 60 + m);
+        if (diff > 5) return { label: `تأخير ${diff} دقيقة`, color: 'bg-amber-500/15 text-amber-400 border-amber-500/30' };
+        return { label: 'في الموعد', color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' };
+      }
+
+      if (log.type === 'out' && emp.shift_end) {
+        const [h, m] = emp.shift_end.split(':').map(Number);
+        const diff = logMins - (h * 60 + m);
+        if (diff < -5) return { label: `انصراف مبكر ${Math.abs(diff)} د`, color: 'bg-rose-500/15 text-rose-400 border-rose-500/30' };
+        if (diff > 15) return { label: `إضافي +${diff} دقيقة`, color: 'bg-blue-500/15 text-blue-400 border-blue-500/30' };
+        return { label: 'انصراف نظامي', color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' };
+      }
+
+      return { label: '-', color: 'text-slate-400 border-slate-700' };
+    }
+
+    function withTimeout(promise, ms = 12000) {
+      return Promise.race([
+        promise,
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('انتهت مهلة الاتصال بـ Supabase (12 ثانية). تأكد من الإنترنت أو من تشغيل supabase_setup.sql')), ms)
+        )
+      ]);
+    }
+
+    // ================= إدارة الفروع =================
+    async function loadBranches() {
+      if (!db) return;
+      try {
+        const { data } = await withTimeout(db.from('branches').select('*').order('created_at', { ascending: true }));
+        branchesData = data || [];
+        document.getElementById('statBranches').textContent = branchesData.length;
+
+        const eSelect = document.getElementById('empBranch');
+        const currentEmpBranch = eSelect.value;
+        eSelect.innerHTML = `<option value="">اختر الفرع...</option>`;
+        branchesData.forEach((b) => {
+          eSelect.innerHTML += `<option value="${b.id}">${b.name} (نطاق ${b.radius_meters}م)</option>`;
+        });
+        if (currentEmpBranch) {
+          eSelect.value = currentEmpBranch;
+        } else if (branchesData.length) {
+          eSelect.value = branchesData[0].id;
+        }
+
+        const listEl = document.getElementById('branchesList');
+        if (!branchesData.length) {
+          listEl.innerHTML = `<p class="text-xs text-slate-500 text-center py-3">لا توجد فروع مسجلة بعد. أضف أول فرع من الأعلى.</p>`;
+          return;
+        }
+
+        listEl.innerHTML = branchesData.map(b => `
+          <div class="bg-slate-950/90 border border-slate-800 p-3 rounded-xl flex items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <h4 class="font-bold text-sm text-white">${b.name}</h4>
+                <span class="bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded text-[11px] font-mono">
+                  باسورد: ${b.password || 'بدون'}
+                </span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-0.5 font-mono">
+                النطاق المسموح: <span class="text-orange-400 font-bold">${b.radius_meters}م</span> • (${Number(b.lat).toFixed(5)}, ${Number(b.lng).toFixed(5)})
+              </p>
+            </div>
+            <div class="flex items-center gap-1">
+              <button onclick="editBranch('${b.id}')" class="text-slate-400 hover:text-orange-400 p-1.5 rounded-lg hover:bg-slate-800" title="تعديل الفرع">
+                <i data-lucide="pencil" class="w-4 h-4"></i>
+              </button>
+              <button onclick="deleteBranch('${b.id}', '${b.name.replace(/'/g, "\'")}')" class="text-slate-400 hover:text-rose-400 p-1.5 rounded-lg hover:bg-slate-800" title="حذف الفرع">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        `).join('');
+        lucide.createIcons();
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function prepareNewBranch() {
+      document.getElementById('editingBranchId').value = '';
+      document.getElementById('branchName').value = '';
+      document.getElementById('branchPassword').value = '';
+      document.getElementById('branchRadius').value = '50';
+      document.getElementById('branchLat').value = '';
+      document.getElementById('branchLng').value = '';
+      document.getElementById('btnSaveBranch').textContent = 'إضافة فرع جديد';
+      document.getElementById('btnCancelEditBranch').classList.add('hidden');
+    }
+
+    function editBranch(id) {
+      const b = branchesData.find(x => x.id === id);
+      if (!b) return;
+      document.getElementById('editingBranchId').value = b.id;
+      document.getElementById('branchName').value = b.name;
+      document.getElementById('branchPassword').value = b.password || '';
+      document.getElementById('branchRadius').value = b.radius_meters;
+      document.getElementById('branchLat').value = b.lat;
+      document.getElementById('branchLng').value = b.lng;
+      document.getElementById('btnSaveBranch').textContent = 'حفظ تعديلات الفرع';
+      document.getElementById('btnCancelEditBranch').classList.remove('hidden');
+    }
+
+    function useCurrentLocation() {
+      navigator.geolocation.getCurrentPosition((pos) => {
+        document.getElementById('branchLat').value = pos.coords.latitude;
+        document.getElementById('branchLng').value = pos.coords.longitude;
+        alert(`تم التقاط موقعك الحالي بدقة ${Math.round(pos.coords.accuracy)} متر!`);
+      }, () => alert('يرجى تفعيل صلاحية الموقع GPS'), { enableHighAccuracy: true, maximumAge: 0 });
+    }
+
+    async function saveBranch() {
+      if (!db) return alert('ملف config.js غير مضبوط ببيانات Supabase!');
+
+      const editingId = document.getElementById('editingBranchId').value;
+      const name = document.getElementById('branchName').value.trim();
+      const password = document.getElementById('branchPassword').value.trim();
+      const radius_meters = parseInt(document.getElementById('branchRadius').value);
+      const lat = parseFloat(document.getElementById('branchLat').value);
+      const lng = parseFloat(document.getElementById('branchLng').value);
+
+      if (!name) return alert('من فضلك أدخل اسم الفرع');
+      if (!password) return alert('من فضلك أدخل باسورد الفرع');
+      if (isNaN(radius_meters) || radius_meters <= 0) return alert('من فضلك أدخل مسافة نطاق صحيحة بالمتر');
+      if (isNaN(lat) || isNaN(lng)) return alert('من فضلك أدخل إحداثيات الموقع (Lat و Lng) أو اضغط "التقاط موقعي الحالي"');
+
+      const btn = document.getElementById('btnSaveBranch');
+      btn.disabled = true;
+      btn.textContent = 'جاري الحفظ...';
+
+      try {
+        if (editingId) {
+          const { error } = await withTimeout(
+            db.from('branches').update({ name, password, radius_meters, lat, lng }).eq('id', editingId)
+          );
+          if (error) throw new Error(error.message);
+          alert('تم تعديل بيانات الفرع بنجاح!');
+        } else {
+          const { error } = await withTimeout(
+            db.from('branches').insert({ name, password, radius_meters, lat, lng })
+          );
+          if (error) throw new Error(error.message);
+          alert('تمت إضافة الفرع الجديد بنجاح!');
+        }
+        prepareNewBranch();
+        loadBranches();
+        loadEmployees();
+      } catch (err) {
+        alert('خطأ أثناء حفظ الفرع: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = document.getElementById('editingBranchId').value ? 'حفظ تعديلات الفرع' : 'إضافة فرع جديد';
+      }
+    }
+
+    async function deleteBranch(id, name) {
+      if (!confirm(`هل أنت متأكد من حذف "${name}"؟`)) return;
+      try {
+        const { error } = await withTimeout(db.from('branches').delete().eq('id', id));
+        if (error) throw new Error(error.message);
+        if (document.getElementById('editingBranchId').value === id) {
+          prepareNewBranch();
+        }
+        loadBranches();
+        loadEmployees();
+      } catch (err) {
+        alert('تعذر حذف الفرع: ' + err.message);
+      }
+    }
+
+    // ================= إدارة الموظفين =================
+    async function loadEmployees() {
+      if (!db) return;
+      try {
+        const { data } = await withTimeout(
+          db.from('employees').select('*, branches(name)').order('created_at', { ascending: false })
+        );
+        employeesData = data || [];
+        document.getElementById('statTotalEmp').textContent = employeesData.length;
+
+        const filterSelect = document.getElementById('filterEmployee');
+        const currentFilter = filterSelect.value;
+        filterSelect.innerHTML = `<option value="all">كل الموظفين (${employeesData.length})</option>`;
+        employeesData.forEach(e => {
+          filterSelect.innerHTML += `<option value="${e.id}">${e.name} (${e.pin_code})</option>`;
+        });
+        if (currentFilter) filterSelect.value = currentFilter;
+
+        const grid = document.getElementById('empGrid');
+        grid.innerHTML = employeesData.map(e => {
+          const avatarHtml = e.avatar_photo
+            ? `<img onclick="openPhoto('${e.avatar_photo}')" src="${e.avatar_photo}" class="w-12 h-12 rounded-full object-cover border border-orange-500/40 cursor-pointer shrink-0" />`
+            : `<div class="w-12 h-12 rounded-full bg-orange-500/15 text-orange-400 font-bold flex items-center justify-center text-lg shrink-0">${e.name.charAt(0)}</div>`;
+          const faceBadge = e.face_descriptor
+            ? `<span class="text-[10px] text-emerald-400">• بصمة وجه مسجلة ✓</span>`
+            : `<span class="text-[10px] text-amber-400">• بدون بصمة وجه</span>`;
+          return `
+            <div class="bg-slate-950/90 border border-slate-800 p-3.5 rounded-2xl flex flex-col justify-between gap-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-3">
+                  ${avatarHtml}
+                  <div>
+                    <h4 class="font-bold text-sm">${e.name}</h4>
+                    <p class="text-[11px] text-slate-400">PIN: <span class="text-orange-400 font-mono">${e.pin_code}</span> • ${e.branches?.name || 'بدون فرع'}</p>
+                    <p class="text-[11px] text-slate-500 font-mono">الشيفت: ${e.shift_start?.slice(0,5) || '09:00'} - ${e.shift_end?.slice(0,5) || '17:00'} ${faceBadge}</p>
+                  </div>
+                </div>
+                <button onclick="deleteEmployee('${e.id}')" class="text-slate-500 hover:text-rose-400 p-2" title="حذف">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <button onclick="exportSingleEmployeeExcel('${e.id}')" class="w-full bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-emerald-300 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                <span>تحميل Excel لـ ${e.name}</span>
+              </button>
+            </div>
+          `;
+        }).join('');
+        lucide.createIcons();
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function addEmployee() {
+      if (!db) {
+        return alert('ملف config.js غير مضبوط!');
+      }
+
+      const name = document.getElementById('empName').value.trim();
+      const pin_code = document.getElementById('empPin').value.trim();
+      const shift_start = document.getElementById('empShiftStart').value || '09:00';
+      const shift_end = document.getElementById('empShiftEnd').value || '17:00';
+      const branchVal = document.getElementById('empBranch').value;
+      const branch_id = branchVal && branchVal !== '' ? branchVal : null;
+
+      if (!name || !pin_code) {
+        return alert('من فضلك أدخل اسم الموظف وكود الدخول (PIN)');
+      }
+      if (!branch_id) {
+        return alert('من فضلك اختر الفرع التابع له الموظف للتحقق من موقعه الجغرافي');
+      }
+
+      const btn = document.getElementById('btnSaveEmp');
+      btn.disabled = true;
+      btn.textContent = 'جاري الحفظ...';
+
+      try {
+        const { error } = await withTimeout(
+          db.from('employees').insert({
+            name,
+            pin_code,
+            shift_start,
+            shift_end,
+            branch_id,
+            avatar_photo: selectedAvatarBase64,
+            face_descriptor: selectedFaceDescriptor
+          })
+        );
+
+        if (error) {
+          throw new Error(error.message || 'تأكد من عدم تكرار الكود');
+        }
+
+        document.getElementById('empName').value = '';
+        document.getElementById('empPin').value = '';
+        document.getElementById('empPhotoInput').value = '';
+        document.getElementById('empPhotoPreview').classList.add('hidden');
+        document.getElementById('empPhotoIcon').classList.remove('hidden');
+        document.getElementById('faceModelStatus').textContent = 'يتم استخراج بصمة الوجه بدقة عالية للكشك';
+        document.getElementById('faceModelStatus').className = 'text-[11px] text-slate-400';
+        selectedAvatarBase64 = null;
+        selectedFaceDescriptor = null;
+
+        alert('تم حفظ الموظف بنجاح!');
+        loadEmployees();
+      } catch (err) {
+        console.error('Insert error:', err);
+        alert('تعذر حفظ الموظف: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'حفظ الموظف';
+      }
+    }
+
+    async function deleteEmployee(id) {
+      if (!confirm('حذف الموظف؟')) return;
+      await db.from('employees').delete().eq('id', id);
+      loadEmployees();
+    }
+
+    function openPhoto(src) {
+      if (!src) return;
+      document.getElementById('modalImg').src = src;
+      document.getElementById('photoModal').classList.remove('hidden');
+    }
+
+    // ================= السجلات وتقارير Excel =================
+    async function loadLogs() {
+      if (!db) return;
+      try {
+        const { data } = await withTimeout(
+          db.from('attendance_logs')
+            .select('*, employees(id, name, pin_code, shift_start, shift_end, branch_id, branches(name))')
+            .order('created_at', { ascending: false })
+            .limit(1000)
+        );
+        logsData = data || [];
+
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const todayLogs = logsData.filter(l => l.created_at.startsWith(todayStr));
+        document.getElementById('statTodayIn').textContent = todayLogs.filter(l => l.type === 'in').length;
+        document.getElementById('statTodayOut').textContent = todayLogs.filter(l => l.type === 'out').length;
+
+        renderLogsTable();
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function getFilteredLogs() {
+      const empId = document.getElementById('filterEmployee').value;
+      const fromDate = document.getElementById('filterFromDate').value;
+      const toDate = document.getElementById('filterToDate').value;
+
+      return logsData.filter(log => {
+        if (empId && empId !== 'all' && log.employee_id !== empId) return false;
+        const logDateStr = new Date(log.created_at).toLocaleDateString('en-CA');
+        if (fromDate && logDateStr < fromDate) return false;
+        if (toDate && logDateStr > toDate) return false;
+        return true;
+      });
+    }
+
+    function formatDateParts(isoString) {
+      const d = new Date(isoString);
+      const datePart = d.toLocaleDateString('ar-EG', { year: 'numeric', month: '2-digit', day: '2-digit' });
+      const timePart = d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      return { datePart, timePart };
+    }
+
+    function renderLogsTable() {
+      const filtered = getFilteredLogs();
+      const tbody = document.getElementById('logsBody');
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-xs text-slate-500">لا توجد سجلات مطابقة للفلتر الحالي</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(log => {
+        const badge = log.type === 'in'
+          ? '<span class="bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-2.5 py-1 rounded-lg text-xs font-bold">حضور</span>'
+          : '<span class="bg-rose-500/15 text-rose-400 border border-rose-500/30 px-2.5 py-1 rounded-lg text-xs font-bold">انصراف</span>';
+        const status = evaluateShiftStatus(log);
+        const { datePart, timePart } = formatDateParts(log.created_at);
+        const branchName = log.employees?.branches?.name || 'غير محدد';
+        const methodText = log.method === 'kiosk' ? 'كشك (وجه)' : `موبايل (${log.distance_meters ?? 0}م)`;
+        return `
+          <tr>
+            <td class="py-2.5 px-3"><img onclick="openPhoto('${log.photo_data || ''}')" src="${log.photo_data || ''}" class="w-11 h-11 rounded-full object-cover bg-slate-800 cursor-pointer border border-slate-700" /></td>
+            <td class="py-2.5 px-3 font-bold">${log.employees?.name || 'غير معروف'}</td>
+            <td class="py-2.5 px-3 text-xs text-orange-300 font-semibold">${branchName}</td>
+            <td class="py-2.5 px-3">${badge}</td>
+            <td class="py-2.5 px-3 text-xs text-slate-300 font-mono">${datePart}</td>
+            <td class="py-2.5 px-3 text-xs text-slate-200 font-mono font-bold">${timePart}</td>
+            <td class="py-2.5 px-3"><span class="inline-block border px-2 py-0.5 rounded-lg text-[11px] font-semibold ${status.color}">${status.label}</span></td>
+            <td class="py-2.5 px-3 text-xs text-slate-400">${methodText}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function buildExcelRows(logsArray) {
+      return logsArray.map(l => {
+        const { datePart, timePart } = formatDateParts(l.created_at);
+        return {
+          'اسم الموظف': l.employees?.name || 'غير معروف',
+          'كود الموظف (PIN)': l.employees?.pin_code || '',
+          'اسم الفرع': l.employees?.branches?.name || 'غير محدد',
+          'نوع الحركة': l.type === 'in' ? 'حضور' : 'انصراف',
+          'التاريخ': datePart,
+          'الوقت': timePart,
+          'حالة الالتزام': evaluateShiftStatus(l).label,
+          'المسافة عن الفرع (متر)': l.distance_meters ?? 0,
+          'طريقة التسجيل': l.method === 'kiosk' ? 'كشك البصمة' : 'تطبيق الموبايل'
+        };
+      });
+    }
+
+    function styleWorksheet(ws) {
+      ws['!cols'] = [
+        { wch: 22 },
+        { wch: 16 },
+        { wch: 20 },
+        { wch: 14 },
+        { wch: 16 },
+        { wch: 16 },
+        { wch: 22 },
+        { wch: 20 },
+        { wch: 18 }
+      ];
+      ws['!views'] = [{ rightToLeft: true }];
+    }
+
+    function exportFilteredExcel() {
+      const filtered = getFilteredLogs();
+      if (!filtered.length) return alert('لا توجد بيانات لتصديرها!');
+
+      const empId = document.getElementById('filterEmployee').value;
+      let reportTitle = 'كل_الموظفين';
+      if (empId !== 'all') {
+        const empObj = employeesData.find(e => e.id === empId);
+        if (empObj) reportTitle = empObj.name.replace(/\s+/g, '_');
+      }
+
+      const rows = buildExcelRows(filtered);
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(rows);
+      styleWorksheet(ws);
+      XLSX.utils.book_append_sheet(wb, ws, 'سجل الحضور');
+
+      const today = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(wb, `تقرير_${reportTitle}_${today}.xlsx`);
+    }
+
+    function exportSingleEmployeeExcel(empId) {
+      const empObj = employeesData.find(e => e.id === empId);
+      const empLogs = logsData.filter(l => l.employee_id === empId);
+
+      if (!empLogs.length) {
+        return alert(`لا توجد سجلات حضور أو انصراف مسجلة للموظف "${empObj?.name || ''}" حتى الآن.`);
+      }
+
+      const rows = buildExcelRows(empLogs);
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(rows);
+      styleWorksheet(ws);
+      const safeSheetName = (empObj?.name || 'موظف').slice(0, 30);
+      XLSX.utils.book_append_sheet(wb, ws, safeSheetName);
+
+      const today = new Date().toISOString().slice(0, 10);
+      const safeFileName = (empObj?.name || 'موظف').replace(/\s+/g, '_');
+      XLSX.writeFile(wb, `سجل_${safeFileName}_${today}.xlsx`);
+    }
+
+    function exportAllEmployeesWorkbook() {
+      if (!logsData.length) return alert('لا توجد سجلات حضور لتصديرها!');
+
+      const wb = XLSX.utils.book_new();
+
+      const allRows = buildExcelRows(logsData);
+      const allWs = XLSX.utils.json_to_sheet(allRows);
+      styleWorksheet(allWs);
+      XLSX.utils.book_append_sheet(wb, allWs, 'كل الموظفين');
+
+      const usedNames = new Set(['كل الموظفين']);
+      employeesData.forEach(emp => {
+        const empLogs = logsData.filter(l => l.employee_id === emp.id);
+        const rows = empLogs.length
+          ? buildExcelRows(empLogs)
+          : [{
+              'اسم الموظف': emp.name,
+              'كود الموظف (PIN)': emp.pin_code,
+              'اسم الفرع': emp.branches?.name || 'غير محدد',
+              'نوع الحركة': '-',
+              'التاريخ': '-',
+              'الوقت': '-',
+              'حالة الالتزام': 'لا توجد حركات مسجلة',
+              'المسافة عن الفرع (متر)': 0,
+              'طريقة التسجيل': '-'
+            }];
+
+        let sheetName = emp.name.replace(/[\/?*\[\]:]/g, '').trim().slice(0, 28) || 'موظف';
+        let counter = 2;
+        while (usedNames.has(sheetName)) {
+          sheetName = `${emp.name.slice(0, 24)}_${counter++}`;
+        }
+        usedNames.add(sheetName);
+
+        const ws = XLSX.utils.json_to_sheet(rows);
+        styleWorksheet(ws);
+        XLSX.utils.book_append_sheet(wb, ws, sheetName);
+      });
+
+      const today = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(wb, `التقرير_الشامل_للموظفين_${today}.xlsx`);
+    }
+
+    function loadAll() {
+      loadBranches();
+      loadEmployees();
+      loadLogs();
+    }
+
+    loadAll();
+  </script>
+</body>
+</html>
